@@ -35,7 +35,7 @@ class Server:
     def get_hyper_index(
         self, index: Optional[int] = None, page_size: int = 10
     ) -> Dict[str, Union[int, List[List[str]], None]]:
-        """Return a page of surviving rows and its next available index."""
+        """Return surviving rows and the original index to resume scanning."""
         if index is None:
             index = 0
         assert type(page_size) is int and page_size > 0
@@ -44,19 +44,16 @@ class Server:
 
         indexed_dataset = self.indexed_dataset()
         rows = []
-        next_index = None
-        for cursor in range(index, end):
+        cursor = index
+        while cursor < end and len(rows) < page_size:
             row = indexed_dataset.get(cursor)
-            if row is None:
-                continue
-            if len(rows) == page_size:
-                next_index = cursor
-                break
-            rows.append(row)
+            if row is not None:
+                rows.append(row)
+            cursor += 1
 
         return {
             'index': index,
             'data': rows,
             'page_size': len(rows),
-            'next_index': next_index,
+            'next_index': cursor if cursor < end else None,
         }
