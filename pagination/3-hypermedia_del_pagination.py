@@ -36,7 +36,7 @@ class Server:
     def get_hyper_index(
         self, index: Optional[int] = None, page_size: int = 10
     ) -> Dict[str, Union[int, List[List[str]], None]]:
-        """Return a page starting at index, skipping any deleted rows."""
+        """Return surviving rows and the original index to resume scanning."""
         if index is None:
             index = 0
         total = len(self.dataset())
@@ -49,9 +49,6 @@ class Server:
         while len(data) < page_size and current < total:
             if current in indexed:
                 data.append(indexed[current])
-            current += 1
-
-        while current < total and current not in indexed:
             current += 1
 
         return {
