@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Paginate popular baby names by stable indexes that survive deletions."""
+"""
+Deletion-resilient hypermedia pagination
+"""
 
 import csv
-from typing import Dict, List, Optional, Union
+import math
+from typing import Dict, List
 
 
 class Server:
@@ -10,50 +13,53 @@ class Server:
 
     DATA_FILE = "Popular_Baby_Names.csv"
 
-    def __init__(self) -> None:
-        """Initialize the caches for the CSV rows and their indexes."""
-        self.__dataset: Optional[List[List[str]]] = None
-        self.__indexed_dataset: Optional[Dict[int, List[str]]] = None
+    def __init__(self):
+        """Initialize the server with empty dataset caches."""
+        self.__dataset = None
+        self.__indexed_dataset = None
 
-    def dataset(self) -> List[List[str]]:
-        """Load the CSV without its header and cache the rows."""
+    def dataset(self) -> List[List]:
+        """Cached dataset"""
         if self.__dataset is None:
-            with open(self.DATA_FILE, encoding="utf-8", newline="") as f:
+            with open(self.DATA_FILE) as f:
                 reader = csv.reader(f)
-                dataset = list(reader)
+                dataset = [row for row in reader]
             self.__dataset = dataset[1:]
 
         return self.__dataset
 
-    def indexed_dataset(self) -> Dict[int, List[str]]:
-        """Cache each row under its original zero-based index."""
+    def indexed_dataset(self) -> Dict[int, List]:
+        """Dataset indexed by sorting position, starting at 0"""
         if self.__indexed_dataset is None:
-            self.__indexed_dataset = dict(enumerate(self.dataset()))
-
+            dataset = self.dataset()
+            truncated_dataset = dataset[:1000]
+            self.__indexed_dataset = {
+                i: dataset[i] for i in range(len(dataset))
+            }
         return self.__indexed_dataset
 
-    def get_hyper_index(
-        self, index: Optional[int] = None, page_size: int = 10
-    ) -> Dict[str, Union[int, List[List[str]], None]]:
-        """Return surviving rows and the original index to resume scanning."""
+    def get_hyper_index(self, index: int = None, page_size: int = 10) -> Dict:
+        """Return a page starting at index, skipping any deleted rows."""
         if index is None:
             index = 0
-        assert type(page_size) is int and page_size > 0
-        end = len(self.dataset())
-        assert type(index) is int and 0 <= index < end
+        total = len(self.dataset())
+        assert isinstance(index, int) and 0 <= index < total
+        assert isinstance(page_size, int) and page_size > 0
 
-        indexed_dataset = self.indexed_dataset()
-        rows = []
-        cursor = index
-        while cursor < end and len(rows) < page_size:
-            row = indexed_dataset.get(cursor)
-            if row is not None:
-                rows.append(row)
-            cursor += 1
+        indexed = self.indexed_dataset()
+        data = []
+        current = index
+        while len(data) < page_size and current < total:
+            if current in indexed:
+                data.append(indexed[current])
+            current += 1
+
+        while current < total and current not in indexed:
+            current += 1
 
         return {
-            'index': index,
-            'data': rows,
-            'page_size': len(rows),
-            'next_index': cursor if cursor < end else None,
+            "index": index,
+            "data": data,
+            "page_size": len(data),
+            "next_index": current if current < total else None,
         }
