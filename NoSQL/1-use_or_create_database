@@ -1,0 +1,2 @@
+// Switch to the my_db database, which MongoDB creates on the first write
+use my_db

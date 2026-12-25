@@ -1,0 +1,2 @@
+// List the documents named Holberton school in the school collection
+db.school.find({ name: "Holberton school" })
